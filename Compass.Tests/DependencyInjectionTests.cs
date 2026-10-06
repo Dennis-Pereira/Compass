@@ -14,7 +14,9 @@ public class DependencyInjectionTests
     {
         var configuration = new ConfigurationBuilder().Build();
 
+        // AddLogging mirrors what the web host always registers.
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddApplication()
             .AddInfrastructure(configuration)
             .AddDbn(configuration)

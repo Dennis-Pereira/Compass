@@ -1,0 +1,113 @@
+using Compass.Application.Abstractions.Persistence;
+using Compass.Domain.Entities;
+
+namespace Compass.Tests.Application;
+
+// In-memory stand-ins for the repositories. Comparisons are case-insensitive like SQL Server's default collation.
+
+public sealed class FakeClientApplicationRepository : IClientApplicationRepository
+{
+    public List<ClientApplication> Items { get; } = [];
+    public int SaveCount { get; private set; }
+
+    public Task<ClientApplication?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(x => x.Id == id));
+
+    public Task<bool> ExistsByCodeAsync(string code, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.Any(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase)));
+
+    public void Add(ClientApplication clientApplication) => Items.Add(clientApplication);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+
+    public ClientApplication Seed(bool isActive = true)
+    {
+        var clientApplication = new ClientApplication
+        {
+            Id = Guid.NewGuid(),
+            Name = "Invoice Platform",
+            Code = "INVOICE_PLATFORM",
+            IsActive = isActive,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        Items.Add(clientApplication);
+        return clientApplication;
+    }
+}
+
+public sealed class FakeParticipantRepository : IParticipantRepository
+{
+    public List<Participant> Items { get; } = [];
+    public int SaveCount { get; private set; }
+
+    public Task<Participant?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(x => x.Id == id));
+
+    public Task<Participant?> GetByIdWithDetailsAsync(Guid id, CancellationToken cancellationToken) =>
+        GetByIdAsync(id, cancellationToken);
+
+    public Task<bool> IdentifierExistsAsync(string scheme, string value, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SelectMany(x => x.Identifiers).Any(x =>
+            string.Equals(x.Scheme, scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Value, value, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<bool> CapabilityExistsAsync(
+        Guid participantId,
+        string documentType,
+        string processId,
+        string transportProfile,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SelectMany(x => x.Capabilities).Any(x =>
+            x.ParticipantId == participantId
+            && string.Equals(x.DocumentType, documentType, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.ProcessId, processId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.TransportProfile, transportProfile, StringComparison.OrdinalIgnoreCase)));
+
+    public void Add(Participant participant) => Items.Add(participant);
+
+    public void AddCapability(ParticipantCapability capability) =>
+        Items.Single(x => x.Id == capability.ParticipantId).Capabilities.Add(capability);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+
+    public Participant Seed(Guid clientApplicationId, bool isActive = true)
+    {
+        var participant = new Participant
+        {
+            Id = Guid.NewGuid(),
+            ClientApplicationId = clientApplicationId,
+            Name = "ABC Company",
+            IsActive = isActive,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        participant.Identifiers.Add(new ParticipantIdentifier
+        {
+            Id = Guid.NewGuid(),
+            ParticipantId = participant.Id,
+            Scheme = "SCHEME",
+            Value = "EXISTING_VALUE",
+            IsPrimary = true,
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+
+        Items.Add(participant);
+        return participant;
+    }
+}
+
+public sealed class FakeCertificateRepository : ICertificateRepository
+{
+    public HashSet<Guid> Ids { get; } = [];
+
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Ids.Contains(id));
+}

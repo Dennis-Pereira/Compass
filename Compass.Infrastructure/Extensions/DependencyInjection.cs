@@ -1,4 +1,6 @@
+using Compass.Application.Abstractions.Persistence;
 using Compass.Infrastructure.Persistence;
+using Compass.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,10 @@ public static class DependencyInjection
         // Registration only: no connection is opened and no migrations are applied at startup.
         services.AddDbContext<CompassDbContext>(options =>
             options.UseSqlServer(configuration.GetConnectionString("CompassDatabase")));
+
+        services.AddScoped<IClientApplicationRepository, ClientApplicationRepository>();
+        services.AddScoped<IParticipantRepository, ParticipantRepository>();
+        services.AddScoped<ICertificateRepository, CertificateRepository>();
 
         return services;
     }

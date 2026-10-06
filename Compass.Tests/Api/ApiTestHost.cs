@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -31,7 +32,14 @@ public sealed class ApiTestHost : IAsyncDisposable
     public IReadOnlyList<LogEntry> TrafficEvents =>
         Logs.Where(e => Equals(e.Properties.GetValueOrDefault("LogStream"), RequestResponseLoggingMiddleware.LogStream)).ToList();
 
-    public static async Task<ApiTestHost> StartAsync(RequestDelegate endpoint, int maxBodySizeBytes = 1048576)
+    /// <summary>
+    /// With an <paramref name="endpoint"/>, the pipeline ends in that delegate; without one, the real Compass
+    /// controllers are mapped and <paramref name="configureServices"/> supplies their dependencies.
+    /// </summary>
+    public static async Task<ApiTestHost> StartAsync(
+        RequestDelegate? endpoint,
+        int maxBodySizeBytes = 1048576,
+        Action<IServiceCollection>? configureServices = null)
     {
         var logs = new CapturingLoggerProvider();
         var configuration = new ConfigurationBuilder()
@@ -45,11 +53,24 @@ public sealed class ApiTestHost : IAsyncDisposable
             .ConfigureWebHost(web => web
                 .UseTestServer()
                 .ConfigureLogging(logging => logging.ClearProviders().AddProvider(logs))
-                .ConfigureServices(services => services.AddApi(configuration))
+                .ConfigureServices(services =>
+                {
+                    services.AddApi(configuration);
+                    services.AddControllers().AddApplicationPart(typeof(ApiExtensions).Assembly);
+                    configureServices?.Invoke(services);
+                })
                 .Configure(app =>
                 {
                     app.UseApiMiddleware();
-                    app.Run(endpoint);
+
+                    if (endpoint is not null)
+                    {
+                        app.Run(endpoint);
+                        return;
+                    }
+
+                    app.UseRouting();
+                    app.UseEndpoints(endpoints => endpoints.MapControllers());
                 }))
             .StartAsync();
 

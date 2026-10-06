@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Compass.Api.Contracts;
 using Compass.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
@@ -12,8 +13,12 @@ public static class ApiExtensions
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
         services.AddControllers()
-            // Hide System.Text.Json exception details (type names, byte positions) from validation messages.
-            .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false)
+            .AddJsonOptions(options =>
+            {
+                // Hide System.Text.Json exception details (type names, byte positions) from validation messages.
+                options.AllowInputFormatterExceptionMessages = false;
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            })
             .ConfigureApiBehaviorOptions(options =>
                 options.InvalidModelStateResponseFactory = context =>
                 {
