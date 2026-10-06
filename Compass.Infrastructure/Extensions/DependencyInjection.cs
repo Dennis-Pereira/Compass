@@ -1,3 +1,5 @@
+using Compass.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
@@ -14,6 +16,10 @@ public static class DependencyInjection
         services.AddSerilog((provider, logger) => logger
             .ReadFrom.Configuration(configuration)
             .ReadFrom.Services(provider));
+
+        // Registration only: no connection is opened and no migrations are applied at startup.
+        services.AddDbContext<CompassDbContext>(options =>
+            options.UseSqlServer(configuration.GetConnectionString("CompassDatabase")));
 
         return services;
     }
