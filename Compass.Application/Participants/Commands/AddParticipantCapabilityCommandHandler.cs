@@ -1,63 +1,19 @@
 using Compass.Application.Abstractions.Persistence;
 using Compass.Application.Exceptions;
+using Compass.Application.Participants.Models;
 using Compass.Domain.Entities;
-using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
-namespace Compass.Application.Participants;
+namespace Compass.Application.Participants.Commands;
 
-public sealed record AddParticipantCapabilityCommand(
-    Guid ParticipantId,
-    string? DocumentType,
-    string? ProcessId,
-    string? TransportProfile,
-    string? EndpointUrl,
-    Guid? CertificateId) : IRequest<CreatedParticipantCapabilityResult>
-{
-    public string? DocumentType { get; } = DocumentType?.Trim();
-    public string? ProcessId { get; } = ProcessId?.Trim();
-    public string? TransportProfile { get; } = TransportProfile?.Trim();
-    public string? EndpointUrl { get; } = EndpointUrl?.Trim();
-}
-
-public sealed record CreatedParticipantCapabilityResult(
-    Guid Id,
-    Guid ParticipantId,
-    string DocumentType,
-    string ProcessId,
-    string TransportProfile,
-    string EndpointUrl,
-    Guid? CertificateId,
-    bool IsActive,
-    DateTimeOffset CreatedAt);
-
-public sealed class AddParticipantCapabilityValidator : AbstractValidator<AddParticipantCapabilityCommand>
-{
-    public AddParticipantCapabilityValidator()
-    {
-        RuleFor(x => x.ParticipantId).NotEmpty();
-        RuleFor(x => x.DocumentType).NotEmpty().MaximumLength(300);
-        RuleFor(x => x.ProcessId).NotEmpty().MaximumLength(300);
-        RuleFor(x => x.TransportProfile).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.EndpointUrl)
-            .NotEmpty()
-            .MaximumLength(2000)
-            .Must(BeAbsoluteUri).WithMessage("'Endpoint Url' must be a valid absolute URI.");
-    }
-
-    // Excludes local file paths, which some platforms parse as absolute file:// URIs.
-    private static bool BeAbsoluteUri(string? value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && !uri.IsFile;
-}
-
-public sealed class AddParticipantCapabilityHandler(
+public sealed class AddParticipantCapabilityCommandHandler(
     IParticipantRepository participants,
     ICertificateRepository certificates,
-    ILogger<AddParticipantCapabilityHandler> logger)
-    : IRequestHandler<AddParticipantCapabilityCommand, CreatedParticipantCapabilityResult>
+    ILogger<AddParticipantCapabilityCommandHandler> logger)
+    : IRequestHandler<AddParticipantCapabilityCommand, CreatedParticipantCapabilityDto>
 {
-    public async Task<CreatedParticipantCapabilityResult> Handle(AddParticipantCapabilityCommand command, CancellationToken cancellationToken)
+    public async Task<CreatedParticipantCapabilityDto> Handle(AddParticipantCapabilityCommand command, CancellationToken cancellationToken)
     {
         var participant = await participants.GetByIdAsync(command.ParticipantId, cancellationToken)
             ?? throw new NotFoundException("Participant was not found.");
@@ -103,7 +59,7 @@ public sealed class AddParticipantCapabilityHandler(
             "Capability {CapabilityId} added to participant {ParticipantId} for document type {DocumentType} and process {ProcessId}",
             capability.Id, capability.ParticipantId, capability.DocumentType, capability.ProcessId);
 
-        return new CreatedParticipantCapabilityResult(
+        return new CreatedParticipantCapabilityDto(
             capability.Id,
             capability.ParticipantId,
             capability.DocumentType,

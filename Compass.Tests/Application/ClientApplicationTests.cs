@@ -1,4 +1,7 @@
-using Compass.Application.ClientApplications;
+using Compass.Application.ClientApplications.Commands;
+using Compass.Application.ClientApplications.Models;
+using Compass.Application.ClientApplications.Queries;
+using Compass.Application.ClientApplications.Validators;
 using Compass.Application.Exceptions;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -8,7 +11,7 @@ public class ClientApplicationTests
 {
     private readonly FakeClientApplicationRepository _repository = new();
 
-    private CreateClientApplicationHandler CreateHandler() => new(_repository, NullLogger<CreateClientApplicationHandler>.Instance);
+    private CreateClientApplicationCommandHandler CreateHandler() => new(_repository, NullLogger<CreateClientApplicationCommandHandler>.Instance);
 
     [Fact]
     public async Task Create_ValidRequest_CreatesActiveTrimmedApplication()
@@ -43,7 +46,7 @@ public class ClientApplicationTests
     [InlineData("   ", "   ")]
     public void Create_EmptyNameAndCode_FailsValidation(string? name, string? code)
     {
-        var result = new CreateClientApplicationValidator().Validate(new CreateClientApplicationCommand(name, code));
+        var result = new CreateClientApplicationCommandValidator().Validate(new CreateClientApplicationCommand(name, code));
 
         Assert.Equal(["Name", "Code"], result.Errors.Select(e => e.PropertyName).Distinct());
     }
@@ -51,7 +54,7 @@ public class ClientApplicationTests
     [Fact]
     public void Create_TooLongValues_FailValidation()
     {
-        var result = new CreateClientApplicationValidator().Validate(
+        var result = new CreateClientApplicationCommandValidator().Validate(
             new CreateClientApplicationCommand(new string('n', 201), new string('c', 101)));
 
         Assert.Equal(["Name", "Code"], result.Errors.Select(e => e.PropertyName));
@@ -62,16 +65,16 @@ public class ClientApplicationTests
     {
         var existing = _repository.Seed();
 
-        var result = await new GetClientApplicationHandler(_repository).Handle(new GetClientApplicationQuery(existing.Id), default);
+        var result = await new GetClientApplicationQueryHandler(_repository).Handle(new GetClientApplicationQuery(existing.Id), default);
 
-        Assert.Equal(ClientApplicationResult.From(existing), result);
+        Assert.Equal(ClientApplicationDto.From(existing), result);
     }
 
     [Fact]
     public async Task Get_Missing_ThrowsNotFound()
     {
         var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
-            new GetClientApplicationHandler(_repository).Handle(new GetClientApplicationQuery(Guid.NewGuid()), default));
+            new GetClientApplicationQueryHandler(_repository).Handle(new GetClientApplicationQuery(Guid.NewGuid()), default));
 
         Assert.Equal("Client application was not found.", exception.Message);
     }

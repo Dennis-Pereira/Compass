@@ -1,5 +1,8 @@
 using Compass.Application.Exceptions;
-using Compass.Application.Participants;
+using Compass.Application.Participants.Commands;
+using Compass.Application.Participants.Models;
+using Compass.Application.Participants.Queries;
+using Compass.Application.Participants.Validators;
 using Compass.Domain.Entities;
 using Compass.Domain.Enums;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,15 +15,15 @@ public class ParticipantTests
     private readonly FakeParticipantRepository _participants = new();
     private readonly FakeCertificateRepository _certificates = new();
 
-    private CreateParticipantHandler CreateHandler() =>
-        new(_clientApplications, _participants, NullLogger<CreateParticipantHandler>.Instance);
+    private CreateParticipantCommandHandler CreateHandler() =>
+        new(_clientApplications, _participants, NullLogger<CreateParticipantCommandHandler>.Instance);
 
-    private AddParticipantCapabilityHandler AddCapabilityHandler() =>
-        new(_participants, _certificates, NullLogger<AddParticipantCapabilityHandler>.Instance);
+    private AddParticipantCapabilityCommandHandler AddCapabilityHandler() =>
+        new(_participants, _certificates, NullLogger<AddParticipantCapabilityCommandHandler>.Instance);
 
-    private static CreateParticipantCommand CreateCommand(Guid clientApplicationId, params CreateParticipantIdentifier[] identifiers) =>
+    private static CreateParticipantCommand CreateCommand(Guid clientApplicationId, params CreateParticipantIdentifierDto[] identifiers) =>
         new(clientApplicationId, " ABC Company ", CompassEnvironment.Test,
-            identifiers.Length > 0 ? identifiers : [new CreateParticipantIdentifier(" SCHEME ", " VALUE ", true)]);
+            identifiers.Length > 0 ? identifiers : [new CreateParticipantIdentifierDto(" SCHEME ", " VALUE ", true)]);
 
     private static AddParticipantCapabilityCommand CapabilityCommand(Guid participantId, Guid? certificateId = null, string endpointUrl = "https://ap.example.com/as4") =>
         new(participantId, " DOC-TYPE ", " PROCESS ", " PROFILE ", endpointUrl, certificateId);
@@ -73,7 +76,7 @@ public class ParticipantTests
         _participants.Seed(clientApplication.Id);
 
         var exception = await Assert.ThrowsAsync<ConflictException>(() => CreateHandler().Handle(
-            CreateCommand(clientApplication.Id, new CreateParticipantIdentifier("scheme", "existing_value", true)), default));
+            CreateCommand(clientApplication.Id, new CreateParticipantIdentifierDto("scheme", "existing_value", true)), default));
 
         Assert.Equal("One or more participant identifiers are already registered.", exception.Message);
         Assert.Equal(0, _participants.SaveCount);
@@ -84,7 +87,7 @@ public class ParticipantTests
     {
         var command = new CreateParticipantCommand(Guid.NewGuid(), "ABC", CompassEnvironment.Test, []);
 
-        var error = Assert.Single(new CreateParticipantValidator().Validate(command).Errors);
+        var error = Assert.Single(new CreateParticipantCommandValidator().Validate(command).Errors);
 
         Assert.Equal("Identifiers", error.PropertyName);
         Assert.Equal("At least one identifier is required.", error.ErrorMessage);
@@ -96,10 +99,10 @@ public class ParticipantTests
     public void Create_NotExactlyOnePrimary_FailsValidation(bool firstPrimary, bool secondPrimary)
     {
         var command = CreateCommand(Guid.NewGuid(),
-            new CreateParticipantIdentifier("S", "V1", firstPrimary),
-            new CreateParticipantIdentifier("S", "V2", secondPrimary));
+            new CreateParticipantIdentifierDto("S", "V1", firstPrimary),
+            new CreateParticipantIdentifierDto("S", "V2", secondPrimary));
 
-        var error = Assert.Single(new CreateParticipantValidator().Validate(command).Errors);
+        var error = Assert.Single(new CreateParticipantCommandValidator().Validate(command).Errors);
 
         Assert.Equal("Exactly one identifier must be primary.", error.ErrorMessage);
     }
@@ -108,10 +111,10 @@ public class ParticipantTests
     public void Create_DuplicateIdentifiersInRequest_FailsValidation()
     {
         var command = CreateCommand(Guid.NewGuid(),
-            new CreateParticipantIdentifier("S", "VALUE", true),
-            new CreateParticipantIdentifier(" s ", "value", false));
+            new CreateParticipantIdentifierDto("S", "VALUE", true),
+            new CreateParticipantIdentifierDto(" s ", "value", false));
 
-        var error = Assert.Single(new CreateParticipantValidator().Validate(command).Errors);
+        var error = Assert.Single(new CreateParticipantCommandValidator().Validate(command).Errors);
 
         Assert.Equal("Duplicate identifiers (same scheme and value) are not allowed.", error.ErrorMessage);
     }
@@ -120,9 +123,9 @@ public class ParticipantTests
     public void Create_InvalidFields_FailValidation()
     {
         var command = new CreateParticipantCommand(Guid.Empty, " ", null,
-            [new CreateParticipantIdentifier("", new string('v', 251), true)]);
+            [new CreateParticipantIdentifierDto("", new string('v', 251), true)]);
 
-        var properties = new CreateParticipantValidator().Validate(command).Errors.Select(e => e.PropertyName);
+        var properties = new CreateParticipantCommandValidator().Validate(command).Errors.Select(e => e.PropertyName);
 
         Assert.Equal(["ClientApplicationId", "Name", "Environment", "Identifiers[0].Scheme", "Identifiers[0].Value"], properties);
     }
@@ -145,7 +148,7 @@ public class ParticipantTests
             CreatedAt = DateTimeOffset.UtcNow
         });
 
-        var result = await new GetParticipantHandler(_participants).Handle(new GetParticipantQuery(participant.Id), default);
+        var result = await new GetParticipantQueryHandler(_participants).Handle(new GetParticipantQuery(participant.Id), default);
 
         Assert.Equal(participant.Id, result.Id);
         Assert.Equal("EXISTING_VALUE", Assert.Single(result.Identifiers).Value);
@@ -156,7 +159,7 @@ public class ParticipantTests
     public async Task Get_Missing_ThrowsNotFound()
     {
         var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
-            new GetParticipantHandler(_participants).Handle(new GetParticipantQuery(Guid.NewGuid()), default));
+            new GetParticipantQueryHandler(_participants).Handle(new GetParticipantQuery(Guid.NewGuid()), default));
 
         Assert.Equal("Participant was not found.", exception.Message);
     }
@@ -231,7 +234,7 @@ public class ParticipantTests
     [InlineData("C:\\local\\file")]
     public void AddCapability_InvalidEndpointUrl_FailsValidation(string endpointUrl)
     {
-        var error = Assert.Single(new AddParticipantCapabilityValidator().Validate(CapabilityCommand(Guid.NewGuid(), endpointUrl: endpointUrl)).Errors);
+        var error = Assert.Single(new AddParticipantCapabilityCommandValidator().Validate(CapabilityCommand(Guid.NewGuid(), endpointUrl: endpointUrl)).Errors);
 
         Assert.Equal("EndpointUrl", error.PropertyName);
     }

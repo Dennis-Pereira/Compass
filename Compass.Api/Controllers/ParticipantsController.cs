@@ -1,6 +1,8 @@
 using Compass.Api.Contracts;
 using Compass.Api.Contracts.Participants;
-using Compass.Application.Participants;
+using Compass.Application.Participants.Commands;
+using Compass.Application.Participants.Models;
+using Compass.Application.Participants.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,13 +20,13 @@ public sealed class ParticipantsController(ISender sender) : ControllerBase
             request.Name,
             request.Environment,
             request.Identifiers?
-                .Select(i => new CreateParticipantIdentifier(i?.Scheme, i?.Value, i?.IsPrimary ?? false))
+                .Select(i => new CreateParticipantIdentifierDto(i?.Scheme, i?.Value, i?.IsPrimary ?? false))
                 .ToList());
 
         var result = await sender.Send(command, cancellationToken);
 
         return CreatedAtAction(nameof(Get), new { id = result.Id },
-            ApiResponse<CreatedParticipantResult>.Ok(result, "Participant created successfully."));
+            ApiResponse<CreatedParticipantDto>.Ok(result, "Participant created successfully."));
     }
 
     [HttpGet("{id}")]
@@ -32,7 +34,7 @@ public sealed class ParticipantsController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(new GetParticipantQuery(id), cancellationToken);
 
-        return Ok(ApiResponse<ParticipantResult>.Ok(result, "Participant retrieved successfully."));
+        return Ok(ApiResponse<ParticipantDto>.Ok(result, "Participant retrieved successfully."));
     }
 
     [HttpPost("{participantId}/capabilities")]
@@ -53,6 +55,6 @@ public sealed class ParticipantsController(ISender sender) : ControllerBase
 
         // No single-capability GET endpoint exists, so there is no Location to point to.
         return StatusCode(StatusCodes.Status201Created,
-            ApiResponse<CreatedParticipantCapabilityResult>.Ok(result, "Participant capability added successfully."));
+            ApiResponse<CreatedParticipantCapabilityDto>.Ok(result, "Participant capability added successfully."));
     }
 }

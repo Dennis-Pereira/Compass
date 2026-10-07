@@ -1,35 +1,18 @@
 using Compass.Application.Abstractions.Persistence;
+using Compass.Application.ClientApplications.Models;
 using Compass.Application.Exceptions;
 using Compass.Domain.Entities;
-using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
-namespace Compass.Application.ClientApplications;
+namespace Compass.Application.ClientApplications.Commands;
 
-public sealed record CreateClientApplicationCommand(string? Name, string? Code) : IRequest<CreatedClientApplicationResult>
-{
-    public string? Name { get; } = Name?.Trim();
-    public string? Code { get; } = Code?.Trim();
-}
-
-public sealed record CreatedClientApplicationResult(Guid Id, string Name, string Code, bool IsActive, DateTimeOffset CreatedAt);
-
-public sealed class CreateClientApplicationValidator : AbstractValidator<CreateClientApplicationCommand>
-{
-    public CreateClientApplicationValidator()
-    {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(100);
-    }
-}
-
-public sealed class CreateClientApplicationHandler(
+public sealed class CreateClientApplicationCommandHandler(
     IClientApplicationRepository clientApplications,
-    ILogger<CreateClientApplicationHandler> logger)
-    : IRequestHandler<CreateClientApplicationCommand, CreatedClientApplicationResult>
+    ILogger<CreateClientApplicationCommandHandler> logger)
+    : IRequestHandler<CreateClientApplicationCommand, CreatedClientApplicationDto>
 {
-    public async Task<CreatedClientApplicationResult> Handle(CreateClientApplicationCommand command, CancellationToken cancellationToken)
+    public async Task<CreatedClientApplicationDto> Handle(CreateClientApplicationCommand command, CancellationToken cancellationToken)
     {
         var code = command.Code!;
 
@@ -54,7 +37,7 @@ public sealed class CreateClientApplicationHandler(
         logger.LogInformation("Client application {ClientApplicationId} created with code {Code}",
             clientApplication.Id, clientApplication.Code);
 
-        return new CreatedClientApplicationResult(
+        return new CreatedClientApplicationDto(
             clientApplication.Id, clientApplication.Name, clientApplication.Code, clientApplication.IsActive, clientApplication.CreatedAt);
     }
 }
