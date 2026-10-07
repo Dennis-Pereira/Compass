@@ -27,6 +27,13 @@ public class Message
     public string? LastErrorCode { get; set; }
     public string? LastErrorMessage { get; set; }
 
+    /// <summary>Identifies the worker claim currently processing this message; null when not claimed.</summary>
+    public Guid? ProcessingToken { get; set; }
+    public DateTimeOffset? ProcessingStartedAt { get; set; }
+
+    /// <summary>After this time an unfinished claim is considered abandoned and the message may be reclaimed.</summary>
+    public DateTimeOffset? ProcessingLeaseUntil { get; set; }
+
     public Invoice Invoice { get; set; } = null!;
     public List<MessageAttempt> Attempts { get; set; } = [];
 }

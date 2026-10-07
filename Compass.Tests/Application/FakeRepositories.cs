@@ -1,5 +1,6 @@
 using Compass.Application.Abstractions.Persistence;
 using Compass.Domain.Entities;
+using Compass.Domain.Enums;
 
 namespace Compass.Tests.Application;
 
@@ -137,6 +138,73 @@ public sealed class FakeMessageRepository : IMessageRepository
         Task.FromResult(Items.FirstOrDefault(x => x.Id == messageId));
 
     public void Add(Message message) => Items.Add(message);
+
+    // Worker operations mirror the real eligibility rules in memory and count calls so tests can assert nothing was touched.
+    public int EligibleQueryCount { get; private set; }
+    public int ClaimAttemptCount { get; private set; }
+
+    public Task<IReadOnlyList<Guid>> GetEligibleOutboundMessageIdsAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken)
+    {
+        EligibleQueryCount++;
+        IReadOnlyList<Guid> ids = Items
+            .Where(m => IsClaimable(m, now) || IsExpiredClaim(m, now))
+            .OrderBy(m => m.NextRetryAt ?? m.QueuedAt ?? m.CreatedAt)
+            .Select(m => m.Id)
+            .Take(batchSize)
+            .ToList();
+        return Task.FromResult(ids);
+    }
+
+    public Task<MessageClaimResult> TryClaimAsync(Guid messageId, Guid processingToken, DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken cancellationToken)
+    {
+        ClaimAttemptCount++;
+        var message = Items.FirstOrDefault(m => m.Id == messageId);
+        var result = message is null ? MessageClaimResult.NotClaimed
+            : IsClaimable(message, now) ? MessageClaimResult.Claimed
+            : IsExpiredClaim(message, now) ? MessageClaimResult.ReclaimedExpiredLease
+            : MessageClaimResult.NotClaimed;
+
+        if (result != MessageClaimResult.NotClaimed)
+        {
+            message!.Status = MessageStatus.Processing;
+            message.ProcessingToken = processingToken;
+            message.ProcessingStartedAt = now;
+            message.ProcessingLeaseUntil = leaseUntil;
+            message.NextRetryAt = null;
+        }
+
+        return Task.FromResult(result);
+    }
+
+    public Task<Message?> GetByIdForProcessingAsync(Guid messageId, Guid processingToken, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(m => m.Id == messageId && m.ProcessingToken == processingToken));
+
+    private static bool IsClaimable(Message m, DateTimeOffset now) =>
+        m.Direction == MessageDirection.Outbound
+        && (m.Status == MessageStatus.Queued || (m.Status == MessageStatus.RetryPending && (m.NextRetryAt == null || m.NextRetryAt <= now)));
+
+    private static bool IsExpiredClaim(Message m, DateTimeOffset now) =>
+        m.Direction == MessageDirection.Outbound && m.Status == MessageStatus.Processing && m.ProcessingLeaseUntil <= now;
+
+    public Message SeedQueued(int retryCount = 0, MessageStatus status = MessageStatus.Queued)
+    {
+        var message = new Message
+        {
+            Id = Guid.NewGuid(),
+            InvoiceId = Guid.NewGuid(),
+            CorrelationId = Guid.NewGuid(),
+            Direction = MessageDirection.Outbound,
+            Environment = CompassEnvironment.Test,
+            SenderParticipantIdentifier = "SENDER-VALUE",
+            ReceiverParticipantIdentifier = "RECEIVER-VALUE",
+            Status = status,
+            RetryCount = retryCount,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            QueuedAt = DateTimeOffset.UnixEpoch
+        };
+        Items.Add(message);
+        return message;
+    }
 }
 
 public sealed class FakeAuditEventRepository : IAuditEventRepository
@@ -150,8 +218,16 @@ public sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
 
+    /// <summary>When set, saving throws this instead (e.g. a concurrency conflict).</summary>
+    public Exception? ExceptionOnSave { get; set; }
+
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
+        if (ExceptionOnSave is not null)
+        {
+            throw ExceptionOnSave;
+        }
+
         SaveCount++;
         return Task.FromResult(0);
     }

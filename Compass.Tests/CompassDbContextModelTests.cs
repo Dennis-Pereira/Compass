@@ -81,6 +81,40 @@ public class CompassDbContextModelTests
         Assert.Equal(maxLength, entity.FindProperty(property)!.GetMaxLength());
     }
 
+    [Theory]
+    [InlineData(nameof(Message.ProcessingToken))]
+    [InlineData(nameof(Message.ProcessingStartedAt))]
+    [InlineData(nameof(Message.ProcessingLeaseUntil))]
+    public void Message_HasNullableProcessingLeaseProperty(string property)
+    {
+        var mapped = CreateModel().FindEntityType(typeof(Message))!.FindProperty(property);
+
+        Assert.NotNull(mapped);
+        Assert.True(mapped.IsNullable);
+    }
+
+    [Fact]
+    public void Message_ProcessingToken_IsTheOnlyConcurrencyToken()
+    {
+        var tokens = CreateModel().GetEntityTypes().SelectMany(e => e.GetProperties()).Where(p => p.IsConcurrencyToken).ToList();
+
+        var token = Assert.Single(tokens);
+        Assert.Equal((typeof(Message), nameof(Message.ProcessingToken)), (token.DeclaringType.ClrType, token.Name));
+    }
+
+    [Fact]
+    public void AddMessageProcessingLeaseMigration_OnlyAddsTheThreeMessageColumns()
+    {
+        var operations = new Compass.Infrastructure.Persistence.Migrations.AddMessageProcessingLease().UpOperations;
+
+        var columns = operations.Select(o => Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.AddColumnOperation>(o)).ToList();
+        Assert.All(columns, c => Assert.Equal("Messages", c.Table));
+        Assert.All(columns, c => Assert.True(c.IsNullable));
+        Assert.Equal(
+            [nameof(Message.ProcessingLeaseUntil), nameof(Message.ProcessingStartedAt), nameof(Message.ProcessingToken)],
+            columns.Select(c => c.Name).Order());
+    }
+
     private static IIndex? FindIndex(Type entityType, string[] properties) =>
         CreateModel().FindEntityType(entityType)!.GetIndexes()
             .SingleOrDefault(i => i.Properties.Select(p => p.Name).SequenceEqual(properties));

@@ -1,9 +1,11 @@
 using Compass.Application.Abstractions.Persistence;
+using Compass.Infrastructure.BackgroundProcessing;
 using Compass.Infrastructure.Persistence;
 using Compass.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Serilog;
 
 namespace Compass.Infrastructure.Extensions;
@@ -32,6 +34,22 @@ public static class DependencyInjection
 
         // The same scoped context the repositories use, so one SaveChanges covers everything they added.
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<CompassDbContext>());
+
+        services.AddOptions<MessageProcessingOptions>()
+            .Bind(configuration.GetSection(MessageProcessingOptions.SectionName))
+            .Validate(o => o.PollIntervalSeconds > 0, "MessageProcessing:PollIntervalSeconds must be greater than 0.")
+            .Validate(o => o.BatchSize > 0, "MessageProcessing:BatchSize must be greater than 0.")
+            .Validate(o => o.LeaseDurationSeconds > 0, "MessageProcessing:LeaseDurationSeconds must be greater than 0.")
+            .Validate(o => o.MaxRetryCount >= 0, "MessageProcessing:MaxRetryCount must not be negative.")
+            .Validate(o => o.RetryBaseDelaySeconds > 0, "MessageProcessing:RetryBaseDelaySeconds must be greater than 0.")
+            .Validate(o => o.RetryMaxDelaySeconds >= o.RetryBaseDelaySeconds,
+                "MessageProcessing:RetryMaxDelaySeconds must be at least RetryBaseDelaySeconds.")
+            .ValidateOnStart();
+
+        services.TryAddSingleton(TimeProvider.System);
+
+        // Always registered; it stays idle unless MessageProcessing:Enabled is true and exactly one processor exists.
+        services.AddHostedService<OutboundMessageWorker>();
 
         return services;
     }

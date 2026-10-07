@@ -24,6 +24,9 @@ public class MessageConfiguration : IEntityTypeConfiguration<Message>
         builder.Property(x => x.LastErrorCode).HasMaxLength(200);
         builder.Property(x => x.LastErrorMessage).HasMaxLength(4000);
 
+        // A stale worker's save fails instead of overwriting a newer claim made after its lease expired.
+        builder.Property(x => x.ProcessingToken).IsConcurrencyToken();
+
         builder.HasIndex(x => x.InvoiceId);
         builder.HasIndex(x => x.CorrelationId);
         builder.HasIndex(x => x.DbnMessageId).IsUnique().HasFilter("[DbnMessageId] IS NOT NULL");
