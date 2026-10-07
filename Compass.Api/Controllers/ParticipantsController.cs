@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Compass.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/participants")]
+[Route("api/participants")]
 public sealed class ParticipantsController(ISender sender) : ControllerBase
 {
     [HttpPost]

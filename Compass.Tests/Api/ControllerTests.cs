@@ -32,7 +32,7 @@ public class ControllerTests
     {
         await using var host = await StartAsync();
 
-        var response = await host.Client.PostAsJsonAsync("/api/v1/client-applications", new { name = "Invoice Platform", code = "INVOICE_PLATFORM" });
+        var response = await host.Client.PostAsJsonAsync("/api/client-applications", new { name = "Invoice Platform", code = "INVOICE_PLATFORM" });
         var envelope = await ReadEnvelopeAsync(response);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -41,7 +41,7 @@ public class ControllerTests
         var data = envelope.GetProperty("data");
         Assert.Equal(["id", "name", "code", "isActive", "createdAt"], PropertyNames(data));
         var id = data.GetProperty("id").GetGuid();
-        Assert.EndsWith($"/api/v1/client-applications/{id}", response.Headers.Location?.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith($"/api/client-applications/{id}", response.Headers.Location?.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class ControllerTests
         await using var host = await StartAsync();
         var clientApplication = _clientApplications.Seed();
 
-        var created = await host.Client.PostAsJsonAsync("/api/v1/participants", new
+        var created = await host.Client.PostAsJsonAsync("/api/participants", new
         {
             clientApplicationId = clientApplication.Id,
             name = "ABC Company",
@@ -64,7 +64,8 @@ public class ControllerTests
         Assert.Equal(["id", "scheme", "value", "isPrimary"], PropertyNames(createdData.GetProperty("identifiers")[0]));
 
         var id = createdData.GetProperty("id").GetGuid();
-        var fetched = await host.Client.GetAsync($"/api/v1/participants/{id}");
+        Assert.EndsWith($"/api/participants/{id}", created.Headers.Location?.ToString(), StringComparison.OrdinalIgnoreCase);
+        var fetched = await host.Client.GetAsync($"/api/participants/{id}");
         var envelope = await ReadEnvelopeAsync(fetched);
 
         Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
@@ -77,7 +78,7 @@ public class ControllerTests
     {
         await using var host = await StartAsync();
 
-        var response = await host.Client.PostAsJsonAsync("/api/v1/participants", new { name = "ABC", environment = "Test", identifiers = Array.Empty<object>() });
+        var response = await host.Client.PostAsJsonAsync("/api/participants", new { name = "ABC", environment = "Test", identifiers = Array.Empty<object>() });
         var envelope = await ReadEnvelopeAsync(response);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -93,7 +94,7 @@ public class ControllerTests
     {
         await using var host = await StartAsync();
 
-        var response = await host.Client.GetAsync($"/api/v1/participants/{Guid.NewGuid()}");
+        var response = await host.Client.GetAsync($"/api/participants/{Guid.NewGuid()}");
         var envelope = await ReadEnvelopeAsync(response);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -106,7 +107,7 @@ public class ControllerTests
         await using var host = await StartAsync();
         var participant = _participants.Seed(Guid.NewGuid());
 
-        var response = await host.Client.PostAsJsonAsync($"/api/v1/participants/{participant.Id}/capabilities", new
+        var response = await host.Client.PostAsJsonAsync($"/api/participants/{participant.Id}/capabilities", new
         {
             documentType = "DOC",
             processId = "PROC",
@@ -124,7 +125,7 @@ public class ControllerTests
             ["id", "participantId", "documentType", "processId", "transportProfile", "endpointUrl", "certificateId", "isActive", "createdAt"],
             PropertyNames(data));
 
-        var fetched = await ReadEnvelopeAsync(await host.Client.GetAsync($"/api/v1/participants/{participant.Id}"));
+        var fetched = await ReadEnvelopeAsync(await host.Client.GetAsync($"/api/participants/{participant.Id}"));
         var capability = Assert.Single(fetched.GetProperty("data").GetProperty("capabilities").EnumerateArray());
         Assert.Equal(
             ["id", "documentType", "processId", "transportProfile", "endpointUrl", "certificateId", "isActive", "createdAt", "updatedAt"],

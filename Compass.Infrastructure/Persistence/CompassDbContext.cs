@@ -1,9 +1,11 @@
+using Compass.Application.Abstractions.Persistence;
 using Compass.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compass.Infrastructure.Persistence;
 
-public class CompassDbContext(DbContextOptions<CompassDbContext> options) : DbContext(options)
+// IUnitOfWork is satisfied by DbContext.SaveChangesAsync(CancellationToken).
+public class CompassDbContext(DbContextOptions<CompassDbContext> options) : DbContext(options), IUnitOfWork
 {
     public DbSet<ClientApplication> ClientApplications => Set<ClientApplication>();
     public DbSet<Participant> Participants => Set<Participant>();

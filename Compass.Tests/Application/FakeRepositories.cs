@@ -111,3 +111,48 @@ public sealed class FakeCertificateRepository : ICertificateRepository
 
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Ids.Contains(id));
 }
+
+// Invoice, message and audit fakes only stage additions; FakeUnitOfWork records the single save.
+
+public sealed class FakeInvoiceRepository : IInvoiceRepository
+{
+    public List<Invoice> Items { get; } = [];
+
+    public Task<bool> ExistsByExternalInvoiceIdAsync(Guid clientApplicationId, string externalInvoiceId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.Any(x =>
+            x.ClientApplicationId == clientApplicationId
+            && string.Equals(x.ExternalInvoiceId, externalInvoiceId, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<Invoice?> GetByIdAsync(Guid invoiceId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(x => x.Id == invoiceId));
+
+    public void Add(Invoice invoice) => Items.Add(invoice);
+}
+
+public sealed class FakeMessageRepository : IMessageRepository
+{
+    public List<Message> Items { get; } = [];
+
+    public Task<Message?> GetByIdAsync(Guid messageId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(x => x.Id == messageId));
+
+    public void Add(Message message) => Items.Add(message);
+}
+
+public sealed class FakeAuditEventRepository : IAuditEventRepository
+{
+    public List<AuditEvent> Items { get; } = [];
+
+    public void Add(AuditEvent auditEvent) => Items.Add(auditEvent);
+}
+
+public sealed class FakeUnitOfWork : IUnitOfWork
+{
+    public int SaveCount { get; private set; }
+
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        SaveCount++;
+        return Task.FromResult(0);
+    }
+}

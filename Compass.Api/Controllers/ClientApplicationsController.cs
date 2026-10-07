@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Compass.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/client-applications")]
+[Route("api/client-applications")]
 public sealed class ClientApplicationsController(ISender sender) : ControllerBase
 {
     [HttpPost]

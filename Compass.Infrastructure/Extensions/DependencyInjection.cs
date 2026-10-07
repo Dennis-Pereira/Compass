@@ -26,6 +26,12 @@ public static class DependencyInjection
         services.AddScoped<IClientApplicationRepository, ClientApplicationRepository>();
         services.AddScoped<IParticipantRepository, ParticipantRepository>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IMessageRepository, MessageRepository>();
+        services.AddScoped<IAuditEventRepository, AuditEventRepository>();
+
+        // The same scoped context the repositories use, so one SaveChanges covers everything they added.
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<CompassDbContext>());
 
         return services;
     }
