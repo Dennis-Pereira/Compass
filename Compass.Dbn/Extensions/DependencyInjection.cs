@@ -2,6 +2,7 @@ using System.Net;
 using Compass.Dbn.Discovery;
 using Compass.Dbn.Discovery.Sml;
 using Compass.Dbn.Discovery.Smp;
+using Compass.Dbn.Documents.CoreInvoice;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,6 +37,9 @@ public static class DependencyInjection
         services.AddSingleton<IDbnSmlResolver, DbnSmlResolver>();
         services.AddSingleton<IDbnSmpClient, DbnSmpClient>();
         services.AddSingleton<IDbnParticipantDiscoveryService, DbnParticipantDiscoveryService>();
+
+        // Stateless; the UBL 2.3 schema set is compiled once, lazily, on first use.
+        services.AddSingleton<IDbnCoreInvoiceService, DbnCoreInvoiceService>();
 
         return services;
     }

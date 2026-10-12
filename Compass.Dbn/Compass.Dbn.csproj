@@ -17,6 +17,12 @@
     <InternalsVisibleTo Include="Compass.Tests" />
   </ItemGroup>
 
+  <!-- Official OASIS UBL 2.3 schemas, embedded so validation never touches the file system or network. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Documents\CoreInvoice\Schemas\UBL-2.3\xsd\**\*.xsd"
+                      LogicalName="UBL-2.3/xsd/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

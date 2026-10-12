@@ -20,6 +20,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Official DBNAlliance Core Invoice sample and Schematron, unmodified. -->
+  <ItemGroup>
+    <None Include="Dbn\Documents\CoreInvoice\Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Compass.Application\Compass.Application.csproj" />
     <ProjectReference Include="..\Compass.Infrastructure\Compass.Infrastructure.csproj" />
